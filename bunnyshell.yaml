@@ -13,6 +13,10 @@ components:
             build:
                 context: .
                 dockerfile: Dockerfile
+                args:
+                    # The build context has no .git, and without this mage falls back to
+                    # `git describe` (magefile.go getRawVersionNumber) and the build fails.
+                    RELEASE_VERSION: v2.8.0-poc
             environment:
                 # Names come from config-raw.json: VIKUNJA_ + section_key, upper-cased
                 # (pkg/config/config.go sets the env prefix and the "." -> "_" replacer).
