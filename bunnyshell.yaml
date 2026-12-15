@@ -24,6 +24,9 @@ components:
                 VIKUNJA_SERVICE_ENABLEREGISTRATION: 'true'
                 VIKUNJA_DATABASE_TYPE: sqlite
                 VIKUNJA_DATABASE_PATH: /db/vikunja.db
+                # Default ./files resolves inside the image dir, which uid 1000 cannot
+                # write. Keep uploads on the one volume instead.
+                VIKUNJA_FILES_BASEPATH: /db/files
                 # VIKUNJA_SERVICE_SECRET is left unset on purpose: Vikunja generates a
                 # random one at start, so nothing secret lives in this file. Side effect:
                 # logins end when the pod restarts.
