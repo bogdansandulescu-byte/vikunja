@@ -9,7 +9,7 @@
 				v-model="showArchived"
 				v-cy="'show-archived-check'"
 			>
-				{{ $t('project.showArchived') }}
+				{{ $t('project.showArchived') }} ({{ archivedCountLabel }})
 			</FancyCheckbox>
 
 			<div class="action-buttons">
@@ -60,6 +60,14 @@ const projects = computed(() => {
 	return showArchived.value
 		? projectList.projectsArray
 		: projectList.projectsArray.filter(({is_archived}) => !is_archived)
+})
+
+const archivedCountLabel = computed(() => {
+	const count = projectList.projectsArray.filter(({is_archived}) => is_archived).length
+	if (count > 99) {
+		return '99+'
+	}
+	return String(count)
 })
 </script>
 
