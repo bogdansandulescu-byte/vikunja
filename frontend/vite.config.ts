@@ -259,8 +259,8 @@ function getBuildConfig(env: Record<string, string>) {
 			},
 		},
 		build: {
-			// required for sentry debugging: tells vite to create source maps
-			sourcemap: Boolean(env.SENTRY_AUTH_TOKEN),
+			// always emit source maps so browser coverage can be mapped back to frontend/src
+			sourcemap: true,
 			rollupOptions: {
 				plugins: [
 					visualizer({
