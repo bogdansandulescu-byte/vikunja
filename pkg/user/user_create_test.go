@@ -94,3 +94,25 @@ func TestCreateUserConfirmationDeferred(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateUserTrimsEmail(t *testing.T) {
+	db.LoadAndAssertFixtures(t)
+	events.Fake()
+	s := db.NewSession()
+	defer s.Close()
+	defer events.CleanupPending(s)
+
+	created, err := CreateUser(s, &User{
+		Username: "trim-email",
+		Email:    "  trim-email@example.com \t",
+		Password: "12345678",
+	}, CreateUserOptions{SkipEmailConfirm: true})
+	require.NoError(t, err)
+	require.Equal(t, "trim-email@example.com", created.Email)
+	require.NoError(t, s.Commit())
+
+	db.AssertExists(t, "users", map[string]interface{}{
+		"username": "trim-email",
+		"email":    "trim-email@example.com",
+	}, false)
+}
