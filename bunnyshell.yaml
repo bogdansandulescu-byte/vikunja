@@ -13,10 +13,6 @@ components:
             build:
                 context: .
                 dockerfile: Dockerfile
-            # The image runs as uid 1000 and a fresh volume mounts root-owned, so
-            # SQLite could not create /db/vikunja.db. The image is FROM scratch (no
-            # shell to chown with), so run as root instead. Demo only.
-            user: '0'
             environment:
                 # Names come from config-raw.json: VIKUNJA_ + section_key, upper-cased
                 # (pkg/config/config.go sets the env prefix and the "." -> "_" replacer).
