@@ -44,6 +44,14 @@ func CreateUser(s *xorm.Session, user *User, options ...CreateUserOptions) (newU
 		user.Issuer = IssuerLocal
 	}
 
+	// Drop stray spaces around the email address. Clients normally send a clean
+	// address, so log it when this actually changes something.
+	email := strings.TrimSpace(user.Email)
+	if email != user.Email {
+		log.Infof("Removed spaces around the email address of new user %q", user.Username)
+		user.Email = email
+	}
+
 	// Check if we have all required information
 	err = checkIfUserIsValid(user)
 	if err != nil {
