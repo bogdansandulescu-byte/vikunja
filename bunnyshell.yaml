@@ -1,0 +1,55 @@
+kind: Environment
+name: vikunja-poc
+type: primary
+
+components:
+    -
+        kind: Application
+        name: vikunja
+        gitRepo: 'https://github.com/bogdansandulescu-byte/vikunja.git'
+        gitBranch: poc/base
+        gitApplicationPath: /
+        dockerCompose:
+            build:
+                context: .
+                dockerfile: Dockerfile
+            # The image runs as uid 1000 and a fresh volume mounts root-owned, so
+            # SQLite could not create /db/vikunja.db. The image is FROM scratch (no
+            # shell to chown with), so run as root instead. Demo only.
+            user: '0'
+            environment:
+                # Names come from config-raw.json: VIKUNJA_ + section_key, upper-cased
+                # (pkg/config/config.go sets the env prefix and the "." -> "_" replacer).
+                VIKUNJA_SERVICE_PUBLICURL: 'https://vikunja-{{ env.base_domain }}/'
+                VIKUNJA_SERVICE_ENABLEREGISTRATION: 'true'
+                VIKUNJA_DATABASE_TYPE: sqlite
+                VIKUNJA_DATABASE_PATH: /db/vikunja.db
+                # VIKUNJA_SERVICE_SECRET is left unset on purpose: Vikunja generates a
+                # random one at start, so nothing secret lives in this file. Side effect:
+                # logins end when the pod restarts.
+            ports:
+                - '3456:3456'
+            deploy:
+                resources:
+                    limits:
+                        cpus: '1'
+                        memory: 512M
+                    reservations:
+                        cpus: '0.1'
+                        memory: 128M
+        volumes:
+            -
+                name: vikunja-db
+                mount: /db
+                subPath: ''
+        hosts:
+            -
+                hostname: 'vikunja-{{ env.base_domain }}'
+                path: /
+                servicePort: 3456
+
+volumes:
+    -
+        name: vikunja-db
+        size: 1Gi
+        type: disk
