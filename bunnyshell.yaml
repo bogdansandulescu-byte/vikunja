@@ -12,10 +12,12 @@ components:
         dockerCompose:
             build:
                 context: .
-                dockerfile: Dockerfile
+                # Coverage build (go build -cover + private coverage server), see main_coverage.go.
+                dockerfile: Dockerfile.coverage
                 args:
-                    # The build context has no .git, and without this mage falls back to
-                    # `git describe` (magefile.go getRawVersionNumber) and the build fails.
+                    # The build context has no .git, so the version is passed in. The release
+                    # Dockerfile's mage step fails without it (magefile.go getRawVersionNumber);
+                    # Dockerfile.coverage uses it for the version ldflag.
                     RELEASE_VERSION: v2.8.0-poc
             environment:
                 # Names come from config-raw.json: VIKUNJA_ + section_key, upper-cased
@@ -27,11 +29,15 @@ components:
                 # Default ./files resolves inside the image dir, which uid 1000 cannot
                 # write. Keep uploads on the one volume instead.
                 VIKUNJA_FILES_BASEPATH: /db/files
+                # Private coverage server. Port 9090 has no host below, so it is only
+                # reachable through `bns port-forward`.
+                COVERAGE_ADDR: ':9090'
                 # VIKUNJA_SERVICE_SECRET is left unset on purpose: Vikunja generates a
                 # random one at start, so nothing secret lives in this file. Side effect:
                 # logins end when the pod restarts.
             ports:
                 - '3456:3456'
+                - '9090:9090'
             deploy:
                 resources:
                     limits:

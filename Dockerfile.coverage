@@ -1,0 +1,61 @@
+# syntax=docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+#
+# Coverage build of Vikunja for the PR browser check (scripts/ai-verify).
+# NOT for releases: the binary is instrumented with `go build -cover` and starts
+# a private coverage server on COVERAGE_ADDR (see main_coverage.go).
+# See docs/superpowers/specs/2026-12-15-api-coverage-design.md.
+
+# Frontend: same as the release Dockerfile.
+FROM --platform=$BUILDPLATFORM node:24.21.0-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1 AS frontendbuilder
+
+WORKDIR /build
+
+ENV PNPM_CACHE_FOLDER=.cache/pnpm/
+ENV PUPPETEER_SKIP_DOWNLOAD=true
+ENV CYPRESS_INSTALL_BINARY=0
+
+COPY frontend/pnpm-lock.yaml frontend/package.json frontend/pnpm-workspace.yaml ./
+RUN npm install -g corepack && corepack enable && \
+    pnpm install --frozen-lockfile
+COPY frontend/ ./
+ARG RELEASE_VERSION=dev
+RUN echo "{\"VERSION\": \"${RELEASE_VERSION/-g/-}\"}" > src/version.json && pnpm run build
+
+# Backend: plain `go build -cover` instead of xgo/mage, which cannot pass -cover.
+# The golang image ships gcc, which the cgo SQLite driver needs.
+FROM golang:1.27-trixie AS apibuilder
+
+WORKDIR /go/src/code.vikunja.io/api
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . ./
+COPY --from=frontendbuilder /build/dist ./frontend/dist
+
+ARG RELEASE_VERSION=dev
+RUN CGO_ENABLED=1 go build \
+      -cover -covermode=atomic -coverpkg=code.vikunja.io/api/... \
+      -tags "osusergo netgo coverage" \
+      -ldflags "-X code.vikunja.io/api/pkg/version.Version=${RELEASE_VERSION} -X main.Tags=coverage" \
+      -o /out/vikunja . && \
+    go build -o /out/covdata cmd/covdata
+
+# Runtime: Debian instead of scratch, because the cgo binary links against glibc.
+FROM debian:trixie-slim
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app/vikunja
+COPY --from=apibuilder /out/vikunja /app/vikunja/vikunja
+COPY --from=apibuilder /out/covdata /usr/local/bin/covdata
+
+ENV VIKUNJA_SERVICE_ROOTPATH=/app/vikunja/
+ENV VIKUNJA_DATABASE_PATH=/db/vikunja.db
+ENV COVERAGE_ADDR=:9090
+# Same MPTCP mitigation as the release image.
+ENV GODEBUG=multipathtcp=0
+
+EXPOSE 3456 9090
+USER 1000
+ENTRYPOINT [ "/app/vikunja/vikunja" ]
